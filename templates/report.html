@@ -1,0 +1,797 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{ title }}</title>
+    <script src="https://cdn.jsdelivr.net/npm/echarts@5.4.3/dist/echarts.min.js"></script>
+    <style>
+        /* ========================================
+           基础样式重置
+           ======================================== */
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        /* ========================================
+           响应式布局 - 移动优先
+           ======================================== */
+        :root {
+            /* 事件类型颜色主题 */
+            --color-order: #5470C6;      /* 医嘱 - 蓝色 */
+            --color-bill: #91CC75;       /* 计费 - 绿色 */
+            --color-nursing: #EE6666;    /* 护理 - 红色 */
+            --color-order-light: #8fa8e0;
+            --color-bill-light: #b8deb0;
+            --color-nursing-light: #f5a5a5;
+
+            /* 严重程度颜色 */
+            --color-severity-high: #FF0000;
+            --color-severity-medium: #FFA500;
+            --color-severity-low: #91CC75;
+
+            /* 主题色 */
+            --primary-color: #1a1a2e;
+            --secondary-color: #16213e;
+            --bg-color: #f5f5f5;
+            --card-bg: #ffffff;
+            --text-primary: #333333;
+            --text-secondary: #666666;
+            --text-muted: #999999;
+            --border-color: #e0e0e0;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Microsoft YaHei", "Helvetica Neue", sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-primary);
+            line-height: 1.6;
+        }
+
+        /* ========================================
+           头部样式
+           ======================================== */
+        .header {
+            background: linear-gradient(135deg, var(--primary-color) 0%, var(--secondary-color) 100%);
+            color: white;
+            padding: 24px 16px;
+            text-align: center;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.3);
+        }
+
+        .header h1 {
+            font-size: clamp(18px, 4vw, 24px);
+            margin-bottom: 8px;
+            font-weight: 600;
+        }
+
+        .header .subtitle {
+            font-size: clamp(12px, 2.5vw, 14px);
+            color: rgba(255,255,255,0.7);
+        }
+
+        /* ========================================
+           响应式容器
+           ======================================== */
+        .container {
+            padding: 16px;
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+
+        @media (min-width: 768px) {
+            .container {
+                padding: 20px;
+            }
+        }
+
+        /* ========================================
+           摘要卡片 - 响应式网格
+           ======================================== */
+        .summary-cards {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 12px;
+            margin-bottom: 16px;
+        }
+
+        @media (min-width: 768px) {
+            .summary-cards {
+                grid-template-columns: repeat(3, 1fr);
+                gap: 16px;
+            }
+        }
+
+        @media (min-width: 1024px) {
+            .summary-cards {
+                grid-template-columns: repeat(6, 1fr);
+            }
+        }
+
+        .summary-card {
+            background: var(--card-bg);
+            padding: 16px 12px;
+            border-radius: 8px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+            text-align: center;
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+
+        .summary-card:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(0,0,0,0.12);
+        }
+
+        .summary-card .number {
+            font-size: clamp(24px, 5vw, 32px);
+            font-weight: bold;
+            color: var(--primary-color);
+            line-height: 1.2;
+        }
+
+        .summary-card .label {
+            font-size: clamp(11px, 2vw, 13px);
+            color: var(--text-secondary);
+            margin-top: 4px;
+        }
+
+        .summary-card.severity-high {
+            border-left: 4px solid var(--color-severity-high);
+        }
+
+        .summary-card.severity-high .number {
+            color: var(--color-severity-high);
+        }
+
+        .summary-card.severity-medium {
+            border-left: 4px solid var(--color-severity-medium);
+        }
+
+        .summary-card.severity-medium .number {
+            color: var(--color-severity-medium);
+        }
+
+        .summary-card.severity-low {
+            border-left: 4px solid var(--color-severity-low);
+        }
+
+        .summary-card.severity-low .number {
+            color: var(--color-severity-low);
+        }
+
+        /* ========================================
+           图例说明区
+           ======================================== */
+        .legend-section {
+            background: var(--card-bg);
+            margin-bottom: 16px;
+            padding: 16px;
+            border-radius: 8px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+        }
+
+        .legend-section h3 {
+            font-size: 15px;
+            margin-bottom: 12px;
+            color: var(--text-primary);
+        }
+
+        .legend-items {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 12px 20px;
+        }
+
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 13px;
+            color: var(--text-secondary);
+        }
+
+        .legend-dot {
+            width: 14px;
+            height: 14px;
+            border-radius: 50%;
+            flex-shrink: 0;
+        }
+
+        .legend-rect {
+            width: 14px;
+            height: 14px;
+            border-radius: 3px;
+            flex-shrink: 0;
+        }
+
+        .legend-diamond {
+            width: 12px;
+            height: 12px;
+            transform: rotate(45deg);
+            flex-shrink: 0;
+        }
+
+        .legend-severity {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 12px;
+        }
+
+        .severity-high { color: var(--color-severity-high); }
+        .severity-medium { color: var(--color-severity-medium); }
+        .severity-low { color: var(--color-severity-low); }
+
+        /* ========================================
+           图表容器
+           ======================================== */
+        .chart-container {
+            background: var(--card-bg);
+            margin-bottom: 16px;
+            border-radius: 8px;
+            padding: 16px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+        }
+
+        #chart {
+            width: 100%;
+            min-height: 400px;
+        }
+
+        @media (min-width: 768px) {
+            .chart-container {
+                padding: 20px;
+            }
+        }
+
+        /* ========================================
+           分页控制
+           ======================================== */
+        .pagination {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 12px;
+            margin: 16px 0;
+            padding: 12px 16px;
+            background: var(--card-bg);
+            border-radius: 8px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+        }
+
+        .pagination button {
+            padding: 8px 16px;
+            border: none;
+            border-radius: 4px;
+            background: var(--color-order);
+            color: white;
+            cursor: pointer;
+            font-size: 14px;
+            transition: background 0.3s, opacity 0.3s;
+        }
+
+        .pagination button:hover:not(:disabled) {
+            background: #3d5ba9;
+        }
+
+        .pagination button:disabled {
+            background: #ccc;
+            cursor: not-allowed;
+            opacity: 0.7;
+        }
+
+        .pagination .page-info {
+            font-size: 14px;
+            color: var(--text-secondary);
+            min-width: 80px;
+            text-align: center;
+        }
+
+        /* ========================================
+           页脚
+           ======================================== */
+        .footer {
+            text-align: center;
+            padding: 20px 16px;
+            color: var(--text-muted);
+            font-size: 12px;
+        }
+
+        .footer p {
+            margin: 4px 0;
+        }
+
+        /* ========================================
+           打印友好样式
+           ======================================== */
+        @media print {
+            body {
+                background-color: white;
+                font-size: 12px;
+            }
+
+            .header {
+                background: var(--primary-color) !important;
+                -webkit-print-color-adjust: exact;
+                print-color-adjust: exact;
+                padding: 16px;
+            }
+
+            .container {
+                padding: 8px;
+                max-width: 100%;
+            }
+
+            .summary-cards {
+                display: grid;
+                grid-template-columns: repeat(6, 1fr);
+                gap: 8px;
+            }
+
+            .summary-card {
+                box-shadow: none;
+                border: 1px solid var(--border-color);
+                padding: 8px;
+            }
+
+            .summary-card:hover {
+                transform: none;
+                box-shadow: none;
+            }
+
+            .legend-section {
+                box-shadow: none;
+                border: 1px solid var(--border-color);
+                padding: 12px;
+                page-break-inside: avoid;
+            }
+
+            .chart-container {
+                box-shadow: none;
+                border: 1px solid var(--border-color);
+                padding: 12px;
+                page-break-inside: avoid;
+            }
+
+            #chart {
+                height: 350px !important;
+            }
+
+            .pagination {
+                display: none;
+            }
+
+            .footer {
+                padding: 12px;
+                font-size: 10px;
+            }
+
+            /* 确保颜色在打印时正确显示 */
+            .legend-dot,
+            .legend-rect,
+            .legend-diamond {
+                -webkit-print-color-adjust: exact;
+                print-color-adjust: exact;
+            }
+
+            .severity-high,
+            .severity-medium,
+            .severity-low {
+                -webkit-print-color-adjust: exact;
+                print-color-adjust: exact;
+            }
+
+            /* 事件类型颜色打印 */
+            .event-order { color: var(--color-order); }
+            .event-bill { color: var(--color-bill); }
+            .event-nursing { color: var(--color-nursing); }
+        }
+
+        /* ========================================
+           暗色主题支持（可选）
+           ======================================== */
+        @media (prefers-color-scheme: dark) {
+            :root {
+                --bg-color: #1a1a2e;
+                --card-bg: #232342;
+                --text-primary: #e0e0e0;
+                --text-secondary: #a0a0a0;
+                --text-muted: #707070;
+                --border-color: #3a3a5a;
+            }
+
+            .summary-card:hover {
+                box-shadow: 0 4px 12px rgba(0,0,0,0.3);
+            }
+        }
+
+        /* ========================================
+           断点详情面板（可折叠）
+           ======================================== */
+        .breakpoint-details {
+            background: var(--card-bg);
+            margin-top: 16px;
+            border-radius: 8px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+            overflow: hidden;
+        }
+
+        .breakpoint-header {
+            background: linear-gradient(135deg, #2a2a4e 0%, #1a1a3e 100%);
+            color: white;
+            padding: 12px 16px;
+            font-weight: 600;
+            cursor: pointer;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .breakpoint-content {
+            padding: 16px;
+        }
+
+        .breakpoint-item {
+            padding: 12px;
+            border-left: 3px solid var(--border-color);
+            margin-bottom: 12px;
+            background: var(--bg-color);
+            border-radius: 4px;
+        }
+
+        .breakpoint-item:last-child {
+            margin-bottom: 0;
+        }
+
+        .breakpoint-item.high { border-left-color: var(--color-severity-high); }
+        .breakpoint-item.medium { border-left-color: var(--color-severity-medium); }
+        .breakpoint-item.low { border-left-color: var(--color-severity-low); }
+
+        .breakpoint-id {
+            font-weight: 600;
+            font-size: 14px;
+            margin-bottom: 4px;
+        }
+
+        .breakpoint-desc {
+            font-size: 13px;
+            color: var(--text-secondary);
+            margin-bottom: 8px;
+        }
+
+        .breakpoint-suggestion {
+            font-size: 12px;
+            color: var(--text-muted);
+            padding-top: 8px;
+            border-top: 1px dashed var(--border-color);
+        }
+    </style>
+</head>
+<body>
+    <!-- 头部 -->
+    <div class="header">
+        <h1>🏥 {{ title }}</h1>
+        <div class="subtitle">跨系统时间线可疑断点可视化报告</div>
+    </div>
+
+    <div class="container">
+        <!-- 摘要统计卡片 -->
+        <div class="summary-cards">
+            <div class="summary-card">
+                <div class="number" id="total-patients">0</div>
+                <div class="label">患者数</div>
+            </div>
+            <div class="summary-card">
+                <div class="number" id="total-events">0</div>
+                <div class="label">事件总数</div>
+            </div>
+            <div class="summary-card">
+                <div class="number" id="total-breakpoints">0</div>
+                <div class="label">断点总数</div>
+            </div>
+            <div class="summary-card severity-high">
+                <div class="number" id="high-severity">0</div>
+                <div class="label">高危</div>
+            </div>
+            <div class="summary-card severity-medium">
+                <div class="number" id="medium-severity">0</div>
+                <div class="label">中危</div>
+            </div>
+            <div class="summary-card severity-low">
+                <div class="number" id="low-severity">0</div>
+                <div class="label">低危</div>
+            </div>
+        </div>
+
+        <!-- 图例说明 -->
+        <div class="legend-section">
+            <h3>图例说明</h3>
+            <div class="legend-items">
+                <div class="legend-item">
+                    <div class="legend-dot" style="background: var(--color-order)"></div>
+                    <span>医嘱事件</span>
+                </div>
+                <div class="legend-item">
+                    <div class="legend-rect" style="background: var(--color-bill)"></div>
+                    <span>计费事件</span>
+                </div>
+                <div class="legend-item">
+                    <div class="legend-diamond" style="background: var(--color-nursing)"></div>
+                    <span>护理事件</span>
+                </div>
+                <div class="legend-item">
+                    <span>📍</span>
+                    <span>断点标记</span>
+                </div>
+            </div>
+            <div class="legend-items" style="margin-top: 12px;">
+                <div class="legend-severity severity-high">
+                    <span>●</span> 高危（需立即处理）
+                </div>
+                <div class="legend-severity severity-medium">
+                    <span>●</span> 中危（需关注）
+                </div>
+                <div class="legend-severity severity-low">
+                    <span>●</span> 低危（可忽略）
+                </div>
+            </div>
+        </div>
+
+        <!-- 图表容器 -->
+        <div class="chart-container">
+            <div id="chart"></div>
+        </div>
+
+        <!-- 分页控制 -->
+        <div class="pagination">
+            <button id="prevBtn" onclick="prevPage()">上一页</button>
+            <span class="page-info" id="pageInfo">第 1 / 1 页</span>
+            <button id="nextBtn" onclick="nextPage()">下一页</button>
+        </div>
+
+        <!-- 断点详情列表 -->
+        {% if show_breakpoint_details %}
+        <div class="breakpoint-details">
+            <div class="breakpoint-header" onclick="toggleBreakpointDetails()">
+                <span>🚨 断点详情列表</span>
+                <span id="toggleIcon">▼</span>
+            </div>
+            <div class="breakpoint-content" id="breakpointContent">
+                <div id="breakpointList"></div>
+            </div>
+        </div>
+        {% endif %}
+    </div>
+
+    <!-- 页脚 -->
+    <div class="footer">
+        <p>报告生成时间: {{ generated_at }}</p>
+        <p>跨系统时间线可疑断点检测器 | Cross-System Timeline Anomaly Detector</p>
+    </div>
+
+    <script type="text/javascript">
+        // 全局配置数据
+        const timelineData = {{ timeline_data_json | safe }};
+        const initialConfig = {{ echarts_config_json | safe }};
+        let currentPage = 0;
+        let chart = null;
+
+        // 更新摘要统计
+        function updateSummary() {
+            let totalEvents = 0;
+            let totalBreakpoints = 0;
+            let highSeverity = 0;
+            let mediumSeverity = 0;
+            let lowSeverity = 0;
+
+            timelineData.forEach(patient => {
+                totalEvents += patient.event_count;
+                totalBreakpoints += patient.breakpoint_count;
+                patient.breakpoints.forEach(bp => {
+                    if (bp.severity === 'HIGH') highSeverity++;
+                    else if (bp.severity === 'MEDIUM') mediumSeverity++;
+                    else if (bp.severity === 'LOW') lowSeverity++;
+                });
+            });
+
+            document.getElementById('total-patients').textContent = timelineData.length;
+            document.getElementById('total-events').textContent = totalEvents;
+            document.getElementById('total-breakpoints').textContent = totalBreakpoints;
+            document.getElementById('high-severity').textContent = highSeverity;
+            document.getElementById('medium-severity').textContent = mediumSeverity;
+            document.getElementById('low-severity').textContent = lowSeverity;
+        }
+
+        // 生成指定页的 ECharts 配置
+        function generateConfigForPage(page) {
+            const pageSize = initialConfig.pageInfo.page_size;
+            const startIdx = page * pageSize;
+            const endIdx = Math.min(startIdx + pageSize, timelineData.length);
+            const pageData = timelineData.slice(startIdx, endIdx);
+            const totalPages = Math.ceil(timelineData.length / pageSize);
+            const timeRangeMs = initialConfig.xAxis.max;
+
+            const series = [];
+            const yAxisData = [];
+
+            pageData.forEach((patientData, i) => {
+                const patientId = patientData.patient_id;
+                const yBase = (i + 1) * {{ timeline_height }};
+
+                // 医嘱事件
+                patientData.events.order.forEach((e) => {
+                    series.push({
+                        name: patientId + '-医嘱',
+                        type: 'scatter',
+                        yAxisIndex: i,
+                        xAxisIndex: 0,
+                        symbol: 'circle',
+                        symbolSize: 12,
+                        itemStyle: { color: '#5470C6' },
+                        data: [[e.x, yBase]],
+                        tooltip: {
+                            formatter: `<div><b>${patientId} - 医嘱</b><br/>事件: ${e.name}<br/>时间: ${e.time}</div>`
+                        },
+                    });
+                });
+
+                // 计费事件
+                patientData.events.bill.forEach((e) => {
+                    series.push({
+                        name: patientId + '-计费',
+                        type: 'scatter',
+                        yAxisIndex: i,
+                        xAxisIndex: 0,
+                        symbol: 'rect',
+                        symbolSize: 10,
+                        itemStyle: { color: '#91CC75' },
+                        data: [[e.x, yBase]],
+                        tooltip: {
+                            formatter: `<div><b>${patientId} - 计费</b><br/>事件: ${e.name}<br/>时间: ${e.time}</div>`
+                        },
+                    });
+                });
+
+                // 护理事件
+                patientData.events.nursing.forEach((e) => {
+                    series.push({
+                        name: patientId + '-护理',
+                        type: 'scatter',
+                        yAxisIndex: i,
+                        xAxisIndex: 0,
+                        symbol: 'diamond',
+                        symbolSize: 10,
+                        itemStyle: { color: '#EE6666' },
+                        data: [[e.x, yBase]],
+                        tooltip: {
+                            formatter: `<div><b>${patientId} - 护理</b><br/>事件: ${e.name}<br/>时间: ${e.time}</div>`
+                        },
+                    });
+                });
+
+                // 断点标记
+                patientData.breakpoints.forEach((bp) => {
+                    series.push({
+                        name: patientId + '-断点-' + bp.breakpoint_id,
+                        type: 'scatter',
+                        yAxisIndex: i,
+                        xAxisIndex: 0,
+                        symbol: 'pin',
+                        symbolSize: 22,
+                        itemStyle: { color: bp.severity_color, borderColor: '#000', borderWidth: 2 },
+                        data: [[bp.x, yBase]],
+                        tooltip: {
+                            formatter: `<div style='font-weight:bold;color:${bp.severity_color}'>🚨 ${bp.breakpoint_id} (${bp.severity_name})</div>
+                                       <div style='font-size:11px'>${bp.description}</div>
+                                       <div style='margin-top:5px'><b>建议:</b> ${bp.suggestion}</div>`
+                        },
+                        z: 100,
+                    });
+                });
+
+                // 时间线基线
+                series.push({
+                    name: patientId + '-时间线',
+                    type: 'line',
+                    yAxisIndex: i,
+                    xAxisIndex: 0,
+                    symbol: 'none',
+                    lineStyle: { color: '#ccc', type: 'dashed', width: 1 },
+                    data: [[0, yBase], [timeRangeMs, yBase]],
+                    tooltip: { show: false },
+                });
+
+                yAxisData.push(`患者: ${patientId} (${patientData.event_count}事件, ${patientData.breakpoint_count}断点)`);
+            });
+
+            // 构建 Y 轴
+            const yAxes = yAxisData.map((label, i) => ({
+                type: 'value',
+                position: 'left',
+                axisLine: { show: true, lineStyle: { color: '#999' } },
+                axisLabel: {
+                    show: true,
+                    textStyle: { fontSize: 11 },
+                    formatter: (v) => { return i === 0 ? label : ''; }
+                },
+                show: i === 0,
+                axisTick: { show: false },
+                splitLine: { show: false },
+            }));
+
+            // 隐藏多余的Y轴
+            for (let i = pageData.length; i < {{ page_size }}; i++) {
+                yAxes.push({ type: 'value', show: false });
+            }
+
+            return {
+                ...initialConfig,
+                title: {
+                    ...initialConfig.title,
+                    text: `${initialConfig.title.split(' (')[0]} (第 ${page + 1}/${totalPages} 页)`,
+                },
+                yAxis: yAxes,
+                series: series,
+            };
+        }
+
+        // 初始化图表
+        function initChart() {
+            chart = echarts.init(document.getElementById('chart'));
+            chart.setOption(generateConfigForPage(currentPage));
+            updatePaginationButtons();
+        }
+
+        // 更新分页按钮状态
+        function updatePaginationButtons() {
+            const totalPages = Math.ceil(timelineData.length / initialConfig.pageInfo.page_size);
+            document.getElementById('prevBtn').disabled = currentPage === 0;
+            document.getElementById('nextBtn').disabled = currentPage >= totalPages - 1;
+            document.getElementById('pageInfo').textContent = `第 ${currentPage + 1} / ${totalPages} 页`;
+        }
+
+        // 上一页
+        function prevPage() {
+            if (currentPage > 0) {
+                currentPage--;
+                chart.setOption(generateConfigForPage(currentPage));
+                updatePaginationButtons();
+            }
+        }
+
+        // 下一页
+        function nextPage() {
+            const totalPages = Math.ceil(timelineData.length / initialConfig.pageInfo.page_size);
+            if (currentPage < totalPages - 1) {
+                currentPage++;
+                chart.setOption(generateConfigForPage(currentPage));
+                updatePaginationButtons();
+            }
+        }
+
+        // 断点详情折叠
+        function toggleBreakpointDetails() {
+            const content = document.getElementById('breakpointContent');
+            const icon = document.getElementById('toggleIcon');
+            if (content.style.display === 'none') {
+                content.style.display = 'block';
+                icon.textContent = '▼';
+            } else {
+                content.style.display = 'none';
+                icon.textContent = '▶';
+            }
+        }
+
+        // 页面加载完成后初始化
+        window.onload = function() {
+            updateSummary();
+            initChart();
+            window.addEventListener('resize', () => {
+                chart.resize();
+            });
+        };
+    </script>
+</body>
+</html>

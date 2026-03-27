@@ -1,0 +1,40 @@
+# Environment
+.env
+venv/
+.venv/
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.pyc
+*.pyo
+*.pyd
+.Python
+*.egg-info/
+dist/
+build/
+
+# Testing
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Logs & Temp
+logs/
+*.log
+*.tmp
+*.temp
+
+# Score & Metadata (round-level, not project)
+score.json
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Project-specific
+data/output/
+output/
